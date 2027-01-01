@@ -16,7 +16,7 @@ function dtDaysAgo(days, hour = 10, min = 30) {
   return d.toISOString().replace('T', ' ').slice(0, 19);
 }
 
-export function seedDatabase({ force = false } = {}) {
+export function seedDatabase({ force = false, withDemoStock = false } = {}) {
   initSchema();
   const db = getDb();
 
@@ -126,6 +126,7 @@ export function seedDatabase({ force = false } = {}) {
     const custMedC = insertCust.run('CUS-005', 'Highland Health Clinics', 'Ruth Wairimu', 'pharmacy@highlandhealth.co.ke', '+254 708 500 600', 'Kimathi Way, Suite 4', 'Nyeri', 'Healthcare').lastInsertRowid;
     const custBuild = insertCust.run('CUS-006', 'BuildRight Contractors', 'Joseph Maina', 'site@buildright.co.ke', '+254 791 600 700', 'Eastern Bypass, Ruiru', 'Kiambu', 'Contractor').lastInsertRowid;
 
+    if (withDemoStock) {
     // 7. Products (24 rich items including low stock, out of stock, and expiring items)
     const productDefs = [
       { code: 'PRD-0001', sku: 'ELC-SCN-201', bc: '6161100001012', name: 'Wireless 2D Barcode Scanner', desc: 'USB/Bluetooth omnidirectional handheld QR & barcode scanner with charging cradle', cat: cats.electronics, sup: supApex, uom: 'unit', buy: 48, sell: 79, min: 15, reorder: 40, shelf: 'A-01-02', exp: null, nbo: 42, mba: 18, ksm: 9 },
@@ -333,18 +334,23 @@ export function seedDatabase({ force = false } = {}) {
     for (const p of Object.values(prodIds)) {
       syncProductAlerts(db, p.id);
     }
+    }
 
     // 15. Audit Logs
     const insertAudit = db.prepare(`
       INSERT INTO audit_logs (user_id, user_name, user_role, action, entity_type, entity_id, details, ip_address, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    insertAudit.run(uAdmin, 'Sarah Wanjiku', 'System Administrator', 'SYSTEM_INIT', 'system', '1', 'SmartWMS initialized with 3 warehouses and 24 SKUs', '127.0.0.1', dtDaysAgo(14, 8, 0));
-    insertAudit.run(uMgr, 'David Kamau', 'Warehouse Manager', 'APPROVE_GRN', 'grn', 'GRN-2026-001', 'Approved incoming delivery from Apex Global Supply Ltd', '192.168.10.22', dtDaysAgo(14, 11, 30));
-    insertAudit.run(uDisp, 'Faith Njeri', 'Dispatch Officer', 'CREATE_DISPATCH', 'dispatch', 'DN-2026-004', 'Dispatched solar hardware to BuildRight Contractors', '192.168.10.35', dtDaysAgo(2, 16, 15));
-    insertAudit.run(uCtrl, 'Grace Muthoni', 'Inventory Controller', 'POST_RECONCILIATION', 'reconciliation', 'REC-2026-001', 'Posted variance of -5 units on Heavy-Duty Packing Tape', '192.168.10.18', dtDaysAgo(1, 15, 20));
-    insertAudit.run(uRecv, 'Samuel Kiprop', 'Receiving Officer', 'CREATE_GRN', 'grn', 'GRN-2026-004', 'Logged pending GRN from MedCore Distributors', '192.168.10.29', dtDaysAgo(0, 8, 30));
-    insertAudit.run(uAudit, 'Peter Otieno', 'Auditor', 'EXPORT_REPORT', 'report', 'inventory_valuation', 'Downloaded PDF Inventory Valuation Report', '192.168.10.44', dtDaysAgo(2, 11, 50));
+    if (withDemoStock) {
+      insertAudit.run(uAdmin, 'Sarah Wanjiku', 'System Administrator', 'SYSTEM_INIT', 'system', '1', 'SmartWMS initialized with 3 warehouses and 24 demo SKUs', '127.0.0.1', dtDaysAgo(14, 8, 0));
+      insertAudit.run(uMgr, 'David Kamau', 'Warehouse Manager', 'APPROVE_GRN', 'grn', 'GRN-2026-001', 'Approved incoming delivery from Apex Global Supply Ltd', '192.168.10.22', dtDaysAgo(14, 11, 30));
+      insertAudit.run(uDisp, 'Faith Njeri', 'Dispatch Officer', 'CREATE_DISPATCH', 'dispatch', 'DN-2026-004', 'Dispatched solar hardware to BuildRight Contractors', '192.168.10.35', dtDaysAgo(2, 16, 15));
+      insertAudit.run(uCtrl, 'Grace Muthoni', 'Inventory Controller', 'POST_RECONCILIATION', 'reconciliation', 'REC-2026-001', 'Posted variance of -5 units on Heavy-Duty Packing Tape', '192.168.10.18', dtDaysAgo(1, 15, 20));
+      insertAudit.run(uRecv, 'Samuel Kiprop', 'Receiving Officer', 'CREATE_GRN', 'grn', 'GRN-2026-004', 'Logged pending GRN from MedCore Distributors', '192.168.10.29', dtDaysAgo(0, 8, 30));
+      insertAudit.run(uAudit, 'Peter Otieno', 'Auditor', 'EXPORT_REPORT', 'report', 'inventory_valuation', 'Downloaded PDF Inventory Valuation Report', '192.168.10.44', dtDaysAgo(2, 11, 50));
+    } else {
+      insertAudit.run(uAdmin, 'Sarah Wanjiku', 'System Administrator', 'SYSTEM_INIT', 'system', '1', 'SmartWMS initialized with clean stock (0 products, 0 units) ready for stocktaking', '127.0.0.1', dtDaysAgo(0, 9, 0));
+    }
   });
 
   runSeed();
@@ -358,18 +364,21 @@ export function seedDatabase({ force = false } = {}) {
       fs.copyFileSync(DB_PATH, snapPath);
       const stat = fs.statSync(snapPath);
       db.prepare('INSERT INTO backups (filename, size_bytes, created_by, notes) VALUES (?, ?, 1, ?)').run(
-        snapName, stat.size, 'Automatic baseline backup after initial seed'
+        snapName, stat.size, withDemoStock ? 'Baseline backup with demo stock' : 'Clean baseline backup (0 stock)'
       );
     }
   } catch (e) {
     console.warn('Initial backup snapshot skipped:', e.message);
   }
 
-  console.log('✅ SmartWMS database seeded successfully!');
+  console.log(withDemoStock
+    ? '✅ SmartWMS database seeded with demo stock!'
+    : '✅ SmartWMS database initialized cleanly (0 products, 0 stock)!');
   return true;
 }
 
 if (process.argv[1] && process.argv[1].endsWith('seed.js')) {
   const force = process.argv.includes('--force');
-  seedDatabase({ force });
+  const withDemoStock = process.argv.includes('--demo');
+  seedDatabase({ force, withDemoStock });
 }

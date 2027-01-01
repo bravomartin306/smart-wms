@@ -36,9 +36,14 @@ npm run server   # Backend API on :3001
 npm run dev      # Frontend Vite dev server on :5173 (proxied to :3001)
 ```
 
-To reset and re-seed sample data:
+To reset to a clean empty stock ledger (0 products, 0 stock):
 ```bash
 npm run seed
+```
+
+To optionally load sample demo stock for testing:
+```bash
+node server/seed.js --force --demo
 ```
 
 ## Production Deployment Notes

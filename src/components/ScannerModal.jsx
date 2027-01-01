@@ -138,7 +138,7 @@ export function ScannerWidget({ onProductFound, autoStart = false, actionLabel =
           <Search size={16} />
           <input
             type="text"
-            placeholder="Scan with USB scanner or enter Barcode / QR / SKU (e.g. 6161100001012)"
+            placeholder="Scan with USB scanner or enter Barcode / QR / SKU"
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             autoFocus
@@ -148,24 +148,6 @@ export function ScannerWidget({ onProductFound, autoStart = false, actionLabel =
           {lookingUp ? 'Searching...' : 'Lookup'}
         </button>
       </form>
-
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
-        <span style={{ fontSize: 11.5, color: 'var(--text-muted)', alignSelf: 'center' }}>Quick test codes:</span>
-        {['6161100001012', 'ELC-PRT-304', 'PRD-0005', '6161100001098'].map((sample) => (
-          <button
-            key={sample}
-            type="button"
-            className="btn btn-secondary btn-sm mono"
-            style={{ fontSize: 11 }}
-            onClick={() => {
-              setManualCode(sample);
-              lookupCode(sample);
-            }}
-          >
-            {sample}
-          </button>
-        ))}
-      </div>
 
       {result && (
         <div className="card" style={{ borderColor: 'var(--blue-200)', background: 'var(--blue-50)' }}>
